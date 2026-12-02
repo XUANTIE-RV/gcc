@@ -2335,15 +2335,16 @@ riscv_split_symbol (rtx temp, rtx addr, machine_mode mode, rtx *low_out)
   return true;
 }
 
-/* Return a legitimate address for REG + OFFSET.  TEMP is as for
-   riscv_force_temporary; it is only needed when OFFSET is not a
-   SMALL_OPERAND.  */
+/* Return a legitimate address for REG + OFFSET for an access of mode MODE.
+   TEMP is as for riscv_force_temporary; it is only needed when OFFSET is not
+   a SMALL_OPERAND.  */
 
 static rtx
-riscv_add_offset (rtx temp, rtx reg, HOST_WIDE_INT offset)
+riscv_add_offset (rtx temp, rtx reg, HOST_WIDE_INT offset,
+		  machine_mode mode = Pmode)
 {
-  if (TARGET_XUANTIE)
-    return xt_add_offset (temp, reg, offset);
+  if (TARGET_XUANTIE || TARGET_XUANTIE_C_OR_E)
+    return xt_add_offset (temp, reg, offset, mode);
 
   if (!SMALL_OPERAND (offset))
     {
@@ -2573,7 +2574,7 @@ riscv_legitimize_address (rtx x, rtx oldx ATTRIBUTE_UNUSED,
 	   possible compressed load/store.  */
 	addr = riscv_shorten_lw_offset (base, offset);
       else
-	addr = riscv_add_offset (NULL, base, offset);
+	addr = riscv_add_offset (NULL, base, offset, mode);
       return riscv_force_address (addr, mode);
     }
 

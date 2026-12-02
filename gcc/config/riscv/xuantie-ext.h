@@ -161,7 +161,7 @@ extern void xt_option_override (const struct riscv_tune_param *,
 extern void xt_emit_libcall_for_unaligned_access (enum riscv_extraction_pattern,
 						  rtx *, machine_mode);
 extern bool xt_rtx_costs (rtx, machine_mode, int, int, int *, bool);
-extern rtx xt_add_offset (rtx, rtx, HOST_WIDE_INT);
+extern rtx xt_add_offset (rtx, rtx, HOST_WIDE_INT, machine_mode);
 extern void xt_conditional_register_usage (void);
 extern bool xt_legitimize_move (machine_mode, rtx, rtx);
 
