@@ -429,25 +429,45 @@ xt_rtx_costs (rtx x, machine_mode mode ATTRIBUTE_UNUSED, int outer_code,
   return false;
 }
 
-/* Return a legitimate address for REG + OFFSET.  TEMP is as for
-   riscv_force_temporary; it is only needed when OFFSET is not a
-   SMALL_OPERAND.  */
+/* Return a legitimate address for REG + OFFSET for an access of mode MODE.
+   TEMP is as for riscv_force_temporary; it is only needed when OFFSET is not
+   a SMALL_OPERAND.  */
 
 rtx
-xt_add_offset (rtx temp, rtx reg, HOST_WIDE_INT offset)
+xt_add_offset (rtx temp, rtx reg, HOST_WIDE_INT offset, machine_mode mode)
 {
   if (!SMALL_OPERAND (offset))
     {
       HOST_WIDE_INT offset_value = offset;
       rtx high;
+      HOST_WIDE_INT extra = 0;
+      HOST_WIDE_INT mode_size;
 
-      if (SMALL_OPERAND (((offset_value < 0) ? offset_value - 1 : offset_value + 1) / 2))
+      if (!VECTOR_MODE_P (mode)
+	  && GET_MODE_SIZE (mode).is_constant (&mode_size)
+	  && mode_size > UNITS_PER_WORD)
+	extra = mode_size - UNITS_PER_WORD;
+
+      if (extra <= 2047
+	  && IN_RANGE (offset_value, -4096, 4094 - extra))
 	{
-	  /* If the OFFSET is within 2*SMALL_OPERAND,
-	      use addi + ld/st instead of li + add + ld/st.  */
-	  const int base = (offset_value < 0) ? -2048 : 2047;
+	  /* If the access fits within two signed 12-bit immediates, adjust
+	     the base with a single addi while preserving maximal alignment up
+	     to 16 bytes for compressed and paired memory instructions.  */
+	  HOST_WIDE_INT base = -2048;
+	  if (offset_value > 0)
+	    {
+	      const HOST_WIDE_INT min_base = offset_value + extra - 2047;
+	      base = 2047;
+	      for (HOST_WIDE_INT align = 16; align > 1; align >>= 1)
+		if ((2047 & ~(align - 1)) >= min_base)
+		  {
+		    base = 2047 & ~(align - 1);
+		    break;
+		  }
+	    }
 	  high = gen_int_mode (base, Pmode);
-	  offset_value = offset_value - base;
+	  offset_value -= base;
 	  reg = riscv_force_temporary (temp, gen_rtx_PLUS (Pmode, reg, high));
 	}
       else
